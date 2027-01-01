@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -110,7 +109,7 @@ func (args *Args) parse() {
 	// write command flags
 	args.title = flag.String("title", "", "Entry title (for create/edit).")
 	args.login = flag.String("login", "", "Username or email (for create/edit).")
-	args.password = flag.String("password", "", "Password (for create/edit). Prompts if flag present without value.")
+	args.password = flag.String("password", "", "Password (for create/edit). Insecure: omit it (create) or pass -password= (edit) to be prompted or to pipe it on stdin.")
 	args.url = flag.String("url", "", "URL (for create/edit).")
 	args.notes = flag.String("notes", "", "Notes (for create/edit).")
 	args.category = flag.String("category", "", "Category (for create/edit).")
@@ -780,9 +779,10 @@ func createEntry(logger *logrus.Logger, vault *enpass.Vault, args *Args) {
 		}
 	}
 
-	// Prompt for password if flag was not provided
 	if *args.password == "" {
-		entry.Password = prompt(logger, args, "password")
+		entry.Password = entrySecret(logger, args, "password")
+	} else {
+		logger.Warn(passwordArgWarning)
 	}
 
 	uuid, err := vault.CreateEntry(entry)
@@ -807,10 +807,11 @@ func editEntry(logger *logrus.Logger, vault *enpass.Vault, args *Args) {
 		Category: *args.category,
 	}
 
-	// Handle password - prompt if flag was passed but empty
+	// An empty -password= asks for the new one; no flag leaves it unchanged
 	if isFlagPassed("password") && *args.password == "" {
-		updates.Password = prompt(logger, args, "new password")
-	} else {
+		updates.Password = entrySecret(logger, args, "new password")
+	} else if *args.password != "" {
+		logger.Warn(passwordArgWarning)
 		updates.Password = *args.password
 	}
 
@@ -938,8 +939,7 @@ func promptText(logger *logrus.Logger, args *Args, msg string) string {
 		return ""
 	}
 	fmt.Printf("Enter %s: ", msg)
-	reader := bufio.NewReader(os.Stdin)
-	response, _ := reader.ReadString('\n')
+	response, _ := readLine(os.Stdin)
 	return strings.TrimSpace(response)
 }
 
