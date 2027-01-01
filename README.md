@@ -29,10 +29,11 @@ $ # print password of 'github.com' to stdout, useful for scripting
 $ password=$(enp pass github.com)
 
 $ # create a new entry
-$ enp create -title="My Service" -login="user@example.com" -password="secret123" -url="https://example.com"
+$ enp create -title="My Service" -login="user@example.com" -url="https://example.com"  # asks for the password
+$ printf '%s\n' "$NEW_PASSWORD" | enp create -title="My Service"
 
 $ # edit an existing entry
-$ enp edit github.com -password="newsecret"
+$ enp -password= edit github.com
 
 $ # move an entry to trash
 $ enp trash github.com
@@ -81,7 +82,7 @@ Flags
 | `-clipboardPrimary` | Use primary X selection instead of clipboard for the `copy` command |
 | `-title=TITLE` | Title for `create`/`edit` commands |
 | `-login=LOGIN` | Login/username for `create`/`edit` commands |
-| `-password=PASSWORD` | Password for `create`/`edit` commands |
+| `-password=PASSWORD` | Password for `create`/`edit`. Visible to other processes: leave it out on `create`, or pass `-password=` on `edit`, to be prompted or to pipe it on stdin (with `-force` on `edit`) |
 | `-url=URL` | URL for `create`/`edit` commands |
 | `-notes=NOTES` | Notes for `create`/`edit` commands |
 | `-category=CATEGORY` | Category for `create`/`edit` commands (default: Login) |
