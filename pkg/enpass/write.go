@@ -181,6 +181,10 @@ func (v *Vault) CreateEntry(entry *EntryData) (string, error) {
 		}
 	}
 
+	if err := v.backup(); err != nil {
+		return "", errors.Wrap(err, "write refused: could not back up the vault")
+	}
+
 	tx, err := v.db.Begin()
 	if err != nil {
 		return "", errors.Wrap(err, "could not begin transaction")
@@ -271,6 +275,10 @@ func (v *Vault) CreateEntry(entry *EntryData) (string, error) {
 func (v *Vault) UpdateEntry(entryUUID string, updates *EntryData) error {
 	if v.db == nil {
 		return errors.New("vault is not initialized")
+	}
+
+	if err := v.backup(); err != nil {
+		return errors.Wrap(err, "write refused: could not back up the vault")
 	}
 
 	now := time.Now().Unix()
@@ -506,6 +514,10 @@ func (v *Vault) TrashEntry(entryUUID string) error {
 		return errors.New("vault is not initialized")
 	}
 
+	if err := v.backup(); err != nil {
+		return errors.Wrap(err, "write refused: could not back up the vault")
+	}
+
 	now := time.Now().Unix()
 	result, err := v.db.Exec("UPDATE item SET trashed = 1, field_updated_at = ?, meta_updated_at = ?, updated_at = ? WHERE uuid = ?",
 		now, now, now, entryUUID)
@@ -528,6 +540,10 @@ func (v *Vault) RestoreEntry(entryUUID string) error {
 		return errors.New("vault is not initialized")
 	}
 
+	if err := v.backup(); err != nil {
+		return errors.Wrap(err, "write refused: could not back up the vault")
+	}
+
 	now := time.Now().Unix()
 	result, err := v.db.Exec("UPDATE item SET trashed = 0, field_updated_at = ?, meta_updated_at = ?, updated_at = ? WHERE uuid = ?",
 		now, now, now, entryUUID)
@@ -548,6 +564,10 @@ func (v *Vault) RestoreEntry(entryUUID string) error {
 func (v *Vault) DeleteEntry(entryUUID string) error {
 	if v.db == nil {
 		return errors.New("vault is not initialized")
+	}
+
+	if err := v.backup(); err != nil {
+		return errors.Wrap(err, "write refused: could not back up the vault")
 	}
 
 	// Start transaction
