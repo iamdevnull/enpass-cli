@@ -46,7 +46,7 @@ func (store *SecureStore) getStoreFile(name string) (*os.File, error) {
 		}
 		store.logger.WithField("tempDir", tempDir).Debug("trying store directory")
 		storeFilePath := filepath.Join(tempDir, storeFileName)
-		storeFile, err = os.OpenFile(storeFilePath, os.O_CREATE, fileMode)
+		storeFile, err = openStoreFile(storeFilePath)
 		if err == nil {
 			break
 		}
@@ -68,7 +68,7 @@ func (store *SecureStore) Read() ([]byte, error) {
 		return nil, errors.New("empty store passphrase")
 	}
 	store.logger.Debug("reading store data")
-	data, _ := os.ReadFile(store.file.Name())
+	data, _ := readStoreFile(store.file.Name())
 	if len(data) == 0 {
 		return nil, nil // nothing to read
 	}
@@ -97,7 +97,7 @@ func (store *SecureStore) Write(dbKey []byte) error {
 		return err
 	}
 	store.logger.Debug("writing store data")
-	return os.WriteFile(store.file.Name(), data, fileMode)
+	return writeStoreFile(store.file.Name(), data)
 }
 
 func (store *SecureStore) Clean() error {
