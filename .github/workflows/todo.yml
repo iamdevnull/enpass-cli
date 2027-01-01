@@ -8,10 +8,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     -
-      uses: actions/checkout@v2
+      uses: actions/checkout@0717577d45739eb3c851188b29f50ed6c0b2194e # v2.8.0
     -
       name: Check Todos
-      uses: ribtoks/tdg-github-action@v0.4.5-beta
+      uses: ribtoks/tdg-github-action@b389a3667310bc373cb771fe05dac180ce0351e6 # v0.4.5-beta
       with:
         TOKEN: ${{ secrets.GITHUB_TOKEN }}
         REPO: ${{ github.repository }}
