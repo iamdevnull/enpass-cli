@@ -29,8 +29,8 @@ $ # print password of 'github.com' to stdout, useful for scripting
 $ password=$(enp pass github.com)
 
 $ # create a new entry
-$ enp create -title="My Service" -login="user@example.com" -url="https://example.com"  # asks for the password
-$ printf '%s\n' "$NEW_PASSWORD" | enp create -title="My Service"
+$ enp -title="My Service" -login="user@example.com" -url="https://example.com" create  # asks for the password
+$ printf '%s\n' "$NEW_PASSWORD" | enp -title="My Service" create
 
 $ # edit an existing entry
 $ enp -password= edit github.com
