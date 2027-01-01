@@ -86,6 +86,7 @@ Flags
 | `-notes=NOTES` | Notes for `create`/`edit` commands |
 | `-category=CATEGORY` | Category for `create`/`edit` commands (default: Login) |
 | `-backupDir=DIR` | Folder for the vault copies made before every write |
+| `-allowRunningApp` | Write although the Enpass app runs |
 | `-force` | Skip confirmation prompts for `trash`/`delete` commands |
 
 Backups
@@ -93,6 +94,10 @@ Backups
 Before every `create`, `edit`, `trash`, `restore` and `delete` the vault files are copied, readable by the owner only, into `enpass-cli-backup` in the vault folder, or into `-backupDir`. The newest five copies of a vault are kept. If the copy fails, nothing is written.
 
 To restore, close Enpass, move a `vault.enpassdb-wal` in the vault folder out of the way, and copy the files of one backup back into the vault folder.
+
+Writing and the Enpass app
+-----
+Close Enpass before `create`, `edit`, `trash`, `restore` or `delete`: they are refused while it runs, because an entry left open in its editor overwrites the change when saved. `-allowRunningApp` writes anyway. With sync set up, the app uploads the change the next time it is unlocked. `delete` keeps an emptied, deleted-marked entry, as the app does, so that a sync does not bring it back.
 
 TOTP fields
 -----
