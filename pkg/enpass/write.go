@@ -3,6 +3,7 @@ package enpass
 import (
 	"database/sql"
 	"fmt"
+	"os"
 	"sort"
 	"strings"
 	"time"
@@ -247,6 +248,10 @@ func (v *Vault) CreateEntry(entry *EntryData) (string, error) {
 		}
 	}
 
+	if err := markForSync(tx); err != nil {
+		return "", err
+	}
+
 	if err := tx.Commit(); err != nil {
 		return "", errors.Wrap(err, "could not commit transaction")
 	}
@@ -376,6 +381,10 @@ func (v *Vault) UpdateEntry(entryUUID string, updates *EntryData) error {
 
 	if _, err := updateRow(tx, "item", itemColumns, itemValues, "uuid = ?", entryUUID); err != nil {
 		return errors.Wrap(err, "could not update item")
+	}
+
+	if err := markForSync(tx); err != nil {
+		return err
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -518,16 +527,8 @@ func (v *Vault) TrashEntry(entryUUID string) error {
 		return errors.Wrap(err, "write refused: could not back up the vault")
 	}
 
-	now := time.Now().Unix()
-	result, err := v.db.Exec("UPDATE item SET trashed = 1, field_updated_at = ?, meta_updated_at = ?, updated_at = ? WHERE uuid = ?",
-		now, now, now, entryUUID)
-	if err != nil {
+	if err := v.setTrashed(entryUUID, 1); err != nil {
 		return errors.Wrap(err, "could not trash entry")
-	}
-
-	rowsAffected, _ := result.RowsAffected()
-	if rowsAffected == 0 {
-		return errors.New("entry not found")
 	}
 
 	v.logger.WithField("uuid", entryUUID).Debug("trashed entry")
@@ -544,16 +545,8 @@ func (v *Vault) RestoreEntry(entryUUID string) error {
 		return errors.Wrap(err, "write refused: could not back up the vault")
 	}
 
-	now := time.Now().Unix()
-	result, err := v.db.Exec("UPDATE item SET trashed = 0, field_updated_at = ?, meta_updated_at = ?, updated_at = ? WHERE uuid = ?",
-		now, now, now, entryUUID)
-	if err != nil {
+	if err := v.setTrashed(entryUUID, 0); err != nil {
 		return errors.Wrap(err, "could not restore entry")
-	}
-
-	rowsAffected, _ := result.RowsAffected()
-	if rowsAffected == 0 {
-		return errors.New("entry not found")
 	}
 
 	v.logger.WithField("uuid", entryUUID).Debug("restored entry")
@@ -566,7 +559,11 @@ func (v *Vault) DeleteEntry(entryUUID string) error {
 		return errors.New("vault is not initialized")
 	}
 
-	if err := v.backup(); err != nil {
+	files, err := v.attachmentFiles(entryUUID)
+	if err != nil {
+		return err
+	}
+	if err := v.backup(files...); err != nil {
 		return errors.Wrap(err, "write refused: could not back up the vault")
 	}
 
@@ -577,25 +574,25 @@ func (v *Vault) DeleteEntry(entryUUID string) error {
 	}
 	defer tx.Rollback()
 
-	// Delete from itemfield first (foreign key constraint)
-	_, err = tx.Exec("DELETE FROM itemfield WHERE item_uuid = ?", entryUUID)
-	if err != nil {
-		return errors.Wrap(err, "could not delete item fields")
+	now := time.Now().Unix()
+	if err := tombstoneEntry(tx, entryUUID, now); err != nil {
+		return err
 	}
-
-	// Delete from item
-	result, err := tx.Exec("DELETE FROM item WHERE uuid = ?", entryUUID)
-	if err != nil {
-		return errors.Wrap(err, "could not delete item")
+	if err := tombstoneAttachments(tx, entryUUID, now); err != nil {
+		return err
 	}
-
-	rowsAffected, _ := result.RowsAffected()
-	if rowsAffected == 0 {
-		return errors.New("entry not found")
+	if err := markForSync(tx); err != nil {
+		return err
 	}
 
 	if err := tx.Commit(); err != nil {
 		return errors.Wrap(err, "could not commit transaction")
+	}
+
+	for _, file := range files {
+		if err := os.Remove(file); err != nil {
+			v.logger.WithError(err).Warn("could not remove attachment file")
+		}
 	}
 
 	v.syncVaultInfo()

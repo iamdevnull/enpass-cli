@@ -64,6 +64,7 @@ type Args struct {
 	cardType         *string
 	keyFilePath      *string
 	backupDir        *string
+	allowRunningApp  *bool
 	logLevelStr      *string
 	jsonOutput       *bool
 	nonInteractive   *bool
@@ -94,6 +95,7 @@ type credentialStore interface {
 func (args *Args) parse() {
 	args.vaultPath = flag.String("vault", "", "Path to your Enpass vault.")
 	args.backupDir = flag.String("backupDir", "", "Folder for the vault copies made before every write (default: enpass-cli-backup in the vault folder).")
+	args.allowRunningApp = flag.Bool("allowRunningApp", false, "Write although the Enpass app runs. An entry open in its editor overwrites the change on save.")
 	args.cardType = flag.String("type", "password", "The type of your card. (password, ...)")
 	args.keyFilePath = flag.String("keyfile", "", "Path to your Enpass vault keyfile.")
 	args.logLevelStr = flag.String("log", defaultLogLevel.String(), "The log level: trace, debug, info, warn, error, fatal, panic.")
@@ -154,6 +156,10 @@ func printHelp() {
 	fmt.Println("  dryrun            Test vault opening")
 	fmt.Println("  version           Print version")
 	fmt.Println("  help              Print this help")
+	fmt.Println()
+	fmt.Println("create, edit, trash, restore and delete are refused while the Enpass app")
+	fmt.Println("runs (override: -allowRunningApp). With sync, the app uploads them the")
+	fmt.Println("next time it is unlocked.")
 	fmt.Println()
 	fmt.Println("Pass -detailed to list/show to see every field of each entry instead of")
 	fmt.Println("only the summary fields (title, login, category, label, type). TOTP fields")
@@ -992,6 +998,8 @@ func main() {
 		)
 		return
 	}
+
+	refuseWhileAppRuns(logger, args)
 
 	vault, err := enpass.NewVault(*args.vaultPath, logger.Level)
 	if err != nil {

@@ -25,7 +25,7 @@ const (
 // It holds SQLite's write lock meanwhile, so no other process can commit into
 // the files being read. They are closed only after the lock is released:
 // closing any descriptor of a file drops the process's POSIX locks on it.
-func (v *Vault) backup() error {
+func (v *Vault) backup(extra ...string) error {
 	var sources []*os.File
 	defer func() {
 		for _, source := range sources {
@@ -45,7 +45,8 @@ func (v *Vault) backup() error {
 	}
 	defer func() { _, _ = conn.ExecContext(ctx, "ROLLBACK") }()
 
-	for _, path := range []string{v.databaseFilename, v.databaseFilename + walSuffix, v.vaultInfoFilename} {
+	paths := append([]string{v.databaseFilename, v.databaseFilename + walSuffix, v.vaultInfoFilename}, extra...)
+	for _, path := range paths {
 		source, err := os.Open(path)
 		if os.IsNotExist(err) && strings.HasSuffix(path, walSuffix) {
 			continue
@@ -146,7 +147,17 @@ func (v *Vault) pruneBackups(dir, prefix, current string) {
 
 // removeBackup deletes only the files a backup is made of, never a tree.
 func (v *Vault) removeBackup(path string) {
-	for _, name := range []string{vaultFileName, vaultFileName + walSuffix, vaultInfoFileName} {
+	names := []string{vaultFileName, vaultFileName + walSuffix, vaultInfoFileName}
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		v.logger.WithError(err).Warn("could not list old backup")
+	}
+	for _, entry := range entries {
+		if strings.HasSuffix(entry.Name(), attachmentSuffix) {
+			names = append(names, entry.Name())
+		}
+	}
+	for _, name := range names {
 		if err := os.Remove(filepath.Join(path, name)); err != nil && !os.IsNotExist(err) {
 			v.logger.WithError(err).Warn("could not remove old backup file")
 		}

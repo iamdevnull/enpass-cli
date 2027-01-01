@@ -58,10 +58,16 @@ func (v *Vault) syncVaultInfo() {
 	}
 
 	now := time.Now().Unix()
-	err := v.patchVaultInfo(map[string]json.RawMessage{
+	patch := map[string]json.RawMessage{
 		"vault_items_count":  json.RawMessage(strconv.Itoa(count)),
 		"last_modified_time": json.RawMessage(strconv.FormatInt(now, 10)),
-	})
+	}
+	// vaults without attachment support have no such table
+	var attachments int
+	if err := v.db.QueryRow("SELECT count(*) FROM attachment WHERE deleted = 0").Scan(&attachments); err == nil {
+		patch["vault_att_count"] = json.RawMessage(strconv.Itoa(attachments))
+	}
+	err := v.patchVaultInfo(patch)
 	if err != nil {
 		v.logger.WithError(err).Warn("could not update vault info")
 		return
