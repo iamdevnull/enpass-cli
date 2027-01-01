@@ -1,5 +1,5 @@
 PACKAGE_NAME          := github.com/hazcod/enpass-cli
-GOLANG_CROSS_VERSION  ?= latest
+GOLANG_CROSS_VERSION  ?= v1.27-v2.20.7@sha256:784bb2cfc5178c42b21e8897a34b4703e7cd88548c9d0c3a4eef92544ea916bc
 
 SYSROOT_DIR     ?= sysroots
 SYSROOT_ARCHIVE ?= sysroots.tar.bz2
