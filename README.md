@@ -85,7 +85,14 @@ Flags
 | `-url=URL` | URL for `create`/`edit` commands |
 | `-notes=NOTES` | Notes for `create`/`edit` commands |
 | `-category=CATEGORY` | Category for `create`/`edit` commands (default: Login) |
+| `-backupDir=DIR` | Folder for the vault copies made before every write |
 | `-force` | Skip confirmation prompts for `trash`/`delete` commands |
+
+Backups
+-----
+Before every `create`, `edit`, `trash`, `restore` and `delete` the vault files are copied, readable by the owner only, into `enpass-cli-backup` in the vault folder, or into `-backupDir`. The newest five copies of a vault are kept. If the copy fails, nothing is written.
+
+To restore, close Enpass, move a `vault.enpassdb-wal` in the vault folder out of the way, and copy the files of one backup back into the vault folder.
 
 TOTP fields
 -----

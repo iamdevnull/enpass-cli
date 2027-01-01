@@ -31,6 +31,10 @@ type Vault struct {
 	FilterAnd    bool
 	FilterExact  bool
 
+	// BackupDir receives a copy of the vault files before every write.
+	// Empty means a folder beside the vault.
+	BackupDir string
+
 	// vault.enpassdb : SQLCipher database
 	databaseFilename string
 

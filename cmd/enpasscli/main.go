@@ -64,6 +64,7 @@ type Args struct {
 	vaultPath        *string
 	cardType         *string
 	keyFilePath      *string
+	backupDir        *string
 	logLevelStr      *string
 	jsonOutput       *bool
 	nonInteractive   *bool
@@ -93,6 +94,7 @@ type credentialStore interface {
 
 func (args *Args) parse() {
 	args.vaultPath = flag.String("vault", "", "Path to your Enpass vault.")
+	args.backupDir = flag.String("backupDir", "", "Folder for the vault copies made before every write (default: enpass-cli-backup in the vault folder).")
 	args.cardType = flag.String("type", "password", "The type of your card. (password, ...)")
 	args.keyFilePath = flag.String("keyfile", "", "Path to your Enpass vault keyfile.")
 	args.logLevelStr = flag.String("log", defaultLogLevel.String(), "The log level: trace, debug, info, warn, error, fatal, panic.")
@@ -997,6 +999,7 @@ func main() {
 	}
 	vault.FilterAnd = *args.and
 	vault.FilterExact = *args.exact
+	vault.BackupDir = *args.backupDir
 
 	if *args.pinEnable && *args.biometricEnable {
 		logger.Fatal("-pin and -biometric cannot be used together")
