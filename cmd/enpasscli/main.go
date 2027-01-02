@@ -116,7 +116,7 @@ func (args *Args) parse() {
 	args.login = flag.String("login", "", "Username or email (for create/edit).")
 	args.password = flag.String("password", "", "Password (for create/edit). Insecure: omit it (create) or pass -password= (edit) to be prompted or to pipe it on stdin.")
 	args.url = flag.String("url", "", "URL (for create/edit).")
-	args.notes = flag.String("notes", "", "Notes (for create/edit).")
+	args.notes = flag.String("notes", "", "Notes (for create/edit). An empty -notes= on create reads them from stdin, after the password.")
 	args.category = flag.String("category", "", "Category (for create/edit).")
 	args.force = flag.Bool("force", false, "Skip confirmation prompts.")
 	flag.Parse()
@@ -213,6 +213,8 @@ type entryView struct {
 	Subtitle string `json:"subtitle,omitempty"`
 	Category string `json:"category,omitempty"`
 	Trashed  bool   `json:"trashed,omitempty"`
+	// Sensitive like a password: only where values are shown
+	Note string `json:"note,omitempty"`
 	// Always present, so that a reader never takes a missing key for "none"
 	HasAttachments bool        `json:"has_attachments"`
 	Fields         []fieldView `json:"fields"`
@@ -288,6 +290,9 @@ func collectEntries(vault *enpass.Vault, args *Args, includeSensitive bool) ([]e
 				Trashed:  c.IsTrashed(),
 
 				HasAttachments: attached[c.UUID],
+			}
+			if includeSensitive {
+				g.Note = c.Note
 			}
 			groups[c.UUID] = g
 			order = append(order, c.UUID)
@@ -808,6 +813,11 @@ func createEntry(logger *logrus.Logger, vault *enpass.Vault, args *Args) {
 		entry.Password = entrySecret(logger, args, "password")
 	} else {
 		logger.Warn(passwordArgWarning)
+	}
+
+	// An empty -notes= takes the rest of stdin, after the password line
+	if isFlagPassed("notes") && *args.notes == "" {
+		entry.Notes = pipedNotes(logger)
 	}
 
 	uuid, err := vault.CreateEntry(entry)
