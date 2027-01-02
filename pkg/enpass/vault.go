@@ -30,6 +30,8 @@ type Vault struct {
 	FilterFields []string
 	FilterAnd    bool
 	FilterExact  bool
+	// FilterUUID narrows every query to one entry; empty means no such limit
+	FilterUUID string
 
 	// BackupDir receives a copy of the vault files before every write.
 	// Empty means a folder beside the vault.
@@ -351,6 +353,11 @@ func (v *Vault) executeEntryQuery(cardType string, filters []string) (*sql.Rows,
 	if cardType != "" {
 		where = append(where, "type = ?")
 		values = append(values, cardType)
+	}
+
+	if v.FilterUUID != "" {
+		where = append(where, "item.uuid = ?")
+		values = append(values, v.FilterUUID)
 	}
 
 	filterWhere := []string{}
