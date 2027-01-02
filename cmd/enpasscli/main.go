@@ -16,7 +16,6 @@ import (
 	"github.com/hazcod/enpass-cli/pkg/clipboard"
 	"github.com/hazcod/enpass-cli/pkg/enpass"
 	"github.com/hazcod/enpass-cli/pkg/unlock"
-	"github.com/miquella/ask"
 	"github.com/rivo/tview"
 	"github.com/sirupsen/logrus"
 )
@@ -77,6 +76,7 @@ type Args struct {
 	exact            *bool
 	clipboardPrimary *bool
 	field            *string
+	uuid             *string
 	// write command flags
 	title    *string
 	login    *string
@@ -110,6 +110,7 @@ func (args *Args) parse() {
 	args.detailed = flag.Bool("detailed", false, "Show every field of each entry in 'list' and 'show'. Without this flag, only the original summary fields (title, login, category, label, type) are displayed.")
 	args.clipboardPrimary = flag.Bool("clipboardPrimary", false, "Use primary X selection instead of clipboard for the 'copy' command.")
 	args.field = flag.String("field", "", "Field label to extract (default: password). Used with 'env' command.")
+	args.uuid = flag.String("uuid", "", "Select one entry by its UUID for show, edit, trash and restore, instead of filters.")
 	// write command flags
 	args.title = flag.String("title", "", "Entry title (for create/edit).")
 	args.login = flag.String("login", "", "Username or email (for create/edit).")
@@ -129,7 +130,7 @@ func (args *Args) parse() {
 
 func prompt(logger *logrus.Logger, args *Args, msg string) string {
 	if !*args.nonInteractive {
-		if response, err := ask.HiddenAsk("Enter " + msg + ": "); err != nil {
+		if response, err := askHidden("Enter " + msg + ": "); err != nil {
 			logger.WithError(err).Fatal("could not prompt for " + msg)
 		} else {
 			return response
@@ -171,6 +172,9 @@ func printHelp() {
 	fmt.Println("  eval $(enpass-cli -vault /path env MY_SECRET=\"entry title\")")
 	fmt.Println("  eval $(enpass-cli -vault /path env -field \"Access Key\" AWS_KEY=\"AWS\")")
 	fmt.Println()
+	fmt.Println("show, edit, trash and restore take -uuid=UUID (from list -json -detailed)")
+	fmt.Println("instead of a filter.")
+	fmt.Println()
 	fmt.Println("Flags:")
 	flag.Usage()
 }
@@ -204,12 +208,14 @@ func showEntries(logger *logrus.Logger, vault *enpass.Vault, args *Args) {
 
 // entryView is one Enpass item with all of its fields grouped together.
 type entryView struct {
-	UUID     string       `json:"uuid"`
-	Title    string       `json:"title"`
-	Subtitle string       `json:"subtitle,omitempty"`
-	Category string       `json:"category,omitempty"`
-	Trashed  bool         `json:"trashed,omitempty"`
-	Fields   []fieldView  `json:"fields"`
+	UUID     string `json:"uuid"`
+	Title    string `json:"title"`
+	Subtitle string `json:"subtitle,omitempty"`
+	Category string `json:"category,omitempty"`
+	Trashed  bool   `json:"trashed,omitempty"`
+	// Always present, so that a reader never takes a missing key for "none"
+	HasAttachments bool        `json:"has_attachments"`
+	Fields         []fieldView `json:"fields"`
 }
 
 // fieldView is a single field of an entry (username, email, password, ...).
@@ -246,6 +252,11 @@ func collectEntries(vault *enpass.Vault, args *Args, includeSensitive bool) ([]e
 		return nil, fmt.Errorf("could not retrieve cards: %w", err)
 	}
 
+	attached, err := vault.EntriesWithAttachments()
+	if err != nil {
+		return nil, fmt.Errorf("could not read attachments: %w", err)
+	}
+
 	order := make([]string, 0)
 	groups := make(map[string]*entryView)
 	for _, c := range cards {
@@ -275,6 +286,8 @@ func collectEntries(vault *enpass.Vault, args *Args, includeSensitive bool) ([]e
 				Subtitle: c.Subtitle,
 				Category: c.Category,
 				Trashed:  c.IsTrashed(),
+
+				HasAttachments: attached[c.UUID],
 			}
 			groups[c.UUID] = g
 			order = append(order, c.UUID)
@@ -336,6 +349,8 @@ func outputCompact(logger *logrus.Logger, entries []entryView, args *Args) {
 		Label    string `json:"label"`
 		Type     string `json:"type"`
 		Password string `json:"password,omitempty"`
+
+		HasAttachments bool `json:"has_attachments"`
 	}
 
 	rows := make([]compactRow, 0, len(entries))
@@ -345,6 +360,8 @@ func outputCompact(logger *logrus.Logger, entries []entryView, args *Args) {
 			Title:    e.Title,
 			Login:    e.Subtitle,
 			Category: e.Category,
+
+			HasAttachments: e.HasAttachments,
 		}
 		if anchor != nil {
 			row.Label = anchor.Label
@@ -999,6 +1016,10 @@ func main() {
 		return
 	}
 
+	if err := args.selectByUUID(isFlagPassed("uuid"), isFlagPassed("type")); err != nil {
+		logger.Fatal(err.Error())
+	}
+
 	refuseWhileAppRuns(logger, args)
 
 	vault, err := enpass.NewVault(*args.vaultPath, logger.Level)
@@ -1007,6 +1028,7 @@ func main() {
 	}
 	vault.FilterAnd = *args.and
 	vault.FilterExact = *args.exact
+	vault.FilterUUID = *args.uuid
 	vault.BackupDir = *args.backupDir
 
 	if *args.pinEnable && *args.biometricEnable {
