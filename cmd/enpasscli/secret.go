@@ -30,6 +30,19 @@ func entrySecret(logger *logrus.Logger, args *Args, msg string) string {
 	return secret
 }
 
+// pipedNotes reads an entry note, which may hold secrets and line breaks: all
+// that is left of a piped stdin.
+func pipedNotes(logger *logrus.Logger) string {
+	if term.IsTerminal(int(os.Stdin.Fd())) {
+		logger.Fatal("no notes: pipe them on stdin")
+	}
+	notes, err := io.ReadAll(os.Stdin)
+	if err != nil {
+		logger.WithError(err).Fatal("could not read notes from stdin")
+	}
+	return string(notes)
+}
+
 // readLine reads byte by byte, so that the following lines stay unread for
 // the prompts after this one.
 func readLine(input io.Reader) (string, error) {

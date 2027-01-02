@@ -84,7 +84,7 @@ Flags
 | `-login=LOGIN` | Login/username for `create`/`edit` commands |
 | `-password=PASSWORD` | Password for `create`/`edit`. Visible to other processes: leave it out on `create`, or pass `-password=` on `edit`, to be prompted or to pipe it on stdin (with `-force` on `edit`) |
 | `-url=URL` | URL for `create`/`edit` commands |
-| `-notes=NOTES` | Notes for `create`/`edit` commands |
+| `-notes=NOTES` | Notes for `create`/`edit` commands; an empty `-notes=` on `create` reads them from stdin after the password. `show -json` reports them |
 | `-category=CATEGORY` | Category for `create`/`edit` commands (default: Login) |
 | `-backupDir=DIR` | Folder for the vault copies made before every write |
 | `-allowRunningApp` | Write although the Enpass app runs |
